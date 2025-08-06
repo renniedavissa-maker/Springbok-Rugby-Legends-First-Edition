@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Springbok Legends Board Game</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <h1>Springbok Legends Board Game</h1>
+  <div id="game">
+    <div id="board">
+      <!-- Rugby pitch zones will be dynamically created -->
+    </div>
+    <div id="info-panel">
+      <div id="scoreboard">
+        <h2>Scoreboard</h2>
+        <p>Player: <span id="player-score">0</span></p>
+        <p>AI: <span id="ai-score">0</span></p>
+        <p>Round: <span id="round">1</span> / 10</p>
+      </div>
+      <div id="turn-indicator">Player's Turn</div>
+      <button id="roll-dice-btn">Roll Dice</button>
+      <div id="dice-result"></div>
+      <div id="actions" class="hidden">
+        <button id="action-move">Move</button>
+        <button id="action-pass">Pass</button>
+        <button id="action-run">Run</button>
+        <button id="action-kick">Kick</button>
+        <button id="action-try">Try Attempt</button>
+      </div>
+      <div id="log"></div>
+    </div>
+  </div>
+
+<script src="script.js"></script>
+</body>
+</html>
+2. style.css
+css
+Copy
+Edit
+body {
+  font-family: Arial, sans-serif;
+  background: #f7f9fc;
+  text-align: center;
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  margin: 20px 0;
+  color: #2a5d34;
+  text-shadow: 1px 1px 2px #a4c639;
+}
+
+#game {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  max-width: 1000px;
+  margin: 0 auto 40px;
+}
+
+#board {
+  background: #4caf50;
+  width: 600px;
+  height: 400px;
+  border: 4px solid #145214;
+  border-radius: 10px;
+  position: relative;
+  box-shadow: inset 0 0 20px #1b3715;
+}
+
+.zone {
+  position: absolute;
+  border: 2px dashed white;
+  box-sizing: border-box;
+}
+
+#info-panel {
+  max-width: 300px;
+  text-align: left;
+  background: #e3f0d5;
+  border: 2px solid #a4c639;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+#scoreboard p {
+  font-size: 18px;
+  margin: 6px 0;
+}
+
+#turn-indicator {
+  font-weight: bold;
+  margin: 15px 0;
+  font-size: 20px;
+  color: #2a5d34;
+}
+
+button {
+  margin: 5px 3px;
+  padding: 10px 15px;
+  font-size: 16px;
+  cursor: pointer;
+  border-radius: 5px;
+  border: none;
+  background: #a4c639;
+  color: #1b3715;
+  transition: background 0.3s;
+}
+
+button:hover:not(:disabled) {
+  background: #7b9e23;
+}
+
+button:disabled {
+  background: #d6d6d6;
+  cursor: not-allowed;
+}
+
+#dice-result {
+  font-size: 24px;
+  margin: 10px 0;
+  color: #145214;
+}
+
+#log {
+  margin-top: 15px;
+  height: 130px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #a4c639;
+  padding: 8px;
+  font-size: 14px;
+  border-radius: 5px;
+}
+
+.hidden {
+  display: none;
+}
+3. script.js
+js
+Copy
+Edit
+// Springbok Legends Board Game - Single Player vs AI
+
+const board = document.getElementById("board");
+const rollDiceBtn = document.getElementById("roll-dice-btn");
+const diceResultEl = document.getElementById("dice-result");
+const actionsEl = document.getElementById("actions");
+const turnIndicator = document.getElementById("turn-indicator");
+const logEl = document.getElementById("log");
+const playerScoreEl = document.getElementById("player-score");
+const aiScoreEl = document.getElementById("ai-score");
+const roundEl = document.getElementById("round");
+
+let playerScore = 0;
+let aiScore = 0;
+let round = 1;
+const maxRounds = 10;
+
+let currentPlayer = "player"; // or "ai"
+let diceRoll = 0;
+let movesLeft = 0;
+
+// Board zones (simplified)
+const zones = [
+  { name: "Player Try Zone", top: 0, height: 40 },
+  { name: "Player 22m", top: 40, height: 72 },
+  { name: "Halfway Line", top: 112, height: 80 },
+  { name: "AI 22m", top: 192, height: 72 },
+  { name: "AI Try Zone", top: 264, height: 40 },
+];
+
+// Token positions: 0-4 representing zones index
+let playerPos = 2; // Start halfway
+let aiPos = 2;
+
+function setupBoard() {
+  zones.forEach((zone, i) => {
+    const zoneDiv = document.createElement("div");
+    zoneDiv.classList.add("zone");
+    zoneDiv.style.top = zone.top + "px";
+    zoneDiv.style.left = "0";
+    zoneDiv.style.width = "100%";
+    zoneDiv.style.height = zone.height + "px";
+    zoneDiv.style.borderStyle = "solid";
+    zoneDiv.style.borderColor = i === 2 ? "yellow" : "white";
+    zoneDiv.innerText = zone.name;
+    zoneDiv.style.color = "white";
+    zoneDiv.style.fontWeight = "bold";
+    zoneDiv.style.textAlign = "center";
+    zoneDiv.style.lineHeight = zone.height + "px";
+    board.appendChild(zoneDiv);
+  });
+}
+
+function log(message) {
+  const p = document.createElement("p");
+  p.textContent = message;
+  logEl.appendChild(p);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function updateScores() {
+  playerScoreEl.textContent = playerScore;
+  aiScoreEl.textContent = aiScore;
+  roundEl.textContent = round;
+}
+
+function updateTurnIndicator() {
+  turnIndicator.textContent = currentPlayer === "player" ? "Player's Turn" : "AI's Turn";
+}
+
+function rollDice() {
+  diceRoll = Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6) + 1;
+  diceResultEl.textContent = `Dice Roll: ${diceRoll}`;
+  movesLeft = diceRoll;
+  log(`${currentPlayer === "player" ? "You" : "AI"} rolled a ${diceRoll}`);
+  rollDiceBtn.disabled = true;
+  actionsEl.classList.remove("hidden");
+  updateButtons();
+}
+
+function updateButtons() {
+  // Enable/disable buttons based on moves left and position
+  document.getElementById("action-move").disabled = movesLeft <= 0;
+  document.getElementById("action-pass").disabled = movesLeft <= 1;
+  document.getElementById("action-run").disabled = movesLeft <= 1;
+  document.getElementById("action-kick").disabled = movesLeft <= 2;
+  document.getElementById("action-try").disabled = currentPlayer === "player" ? (playerPos !== 4) : (aiPos !== 0);
+}
+
+function moveToken(direction) {
+  if (movesLeft <= 0) {
+    log("No moves left!");
+    return;
+  }
+  if (currentPlayer === "player") {
+    if (direction === "forward" && playerPos < 4) {
+      playerPos++;
+      movesLeft--;
+      log(`You moved forward to ${zones[playerPos].name}`);
+    } else if (direction === "backward" && playerPos > 0) {
+      playerPos--;
+      movesLeft--;
+      log(`You moved backward to ${zones[playerPos].name}`);
+    } else {
+      log("Cannot move in that direction.");
+      return;
+    }
+  } else {
+    if (direction === "forward" && aiPos > 0) {
+      aiPos--;
+      movesLeft--;
+      log(`AI moved forward to ${zones[aiPos].name}`);
+    } else if (direction === "backward" && aiPos < 4) {
+      aiPos++;
+      movesLeft--;
+      log(`AI moved backward to ${zones[aiPos].name}`);
+    } else {
+      log("AI cannot move in that direction.");
+      return;
+    }
+  }
+  updateButtons();
+  updateBoardTokens();
+  if (movesLeft === 0) endTurn();
+}
+
+function updateBoardTokens() {
+  // Clear old tokens
+  [...board.querySelectorAll(".token")].forEach(t => t.remove());
+  // Add player token
+  const playerZone = board.children[playerPos];
+  const playerToken = document.createElement("div");
+  playerToken.classList.add("token");
+  playerToken.textContent = "🐂"; // Springbok emoji
+  playerToken.style.position = "absolute";
+  playerToken.style.left = "10px";
+  playerToken.style.top = playerZone.offsetTop + playerZone.offsetHeight / 2 - 10 + "px";
+  playerToken.style.fontSize = "24px";
+  board.appendChild(playerToken);
+  // Add AI token
+  const aiZone = board.children[aiPos];
+  const aiToken = document.createElement("div");
+  aiToken.classList.add("token");
+  aiToken.textContent = "🏉"; // Rugby ball emoji for AI
+  aiToken.style.position = "absolute";
+  aiToken.style.right = "10px";
+  aiToken.style.top = aiZone.offsetTop + aiZone.offsetHeight / 2 - 10 + "px";
+  aiToken.style.fontSize = "24px";
+  board.appendChild(aiToken);
+}
+
+function passBall() {
+  if (movesLeft < 1) {
+    log("Not enough moves to pass.");
+    return;
+  }
+  // Pass roll 1d6 4+ success
+  const roll = Math.floor(Math.random() * 6) + 1;
+  movesLeft--;
+  if (roll >= 4) {
+    log(`${currentPlayer === "player" ? "You" : "AI"} made a successful pass!`);
+    // Advance position by 1 zone forward if possible
+    if (currentPlayer === "player" && playerPos < 4) playerPos++;
+    if (currentPlayer === "ai" && aiPos > 0) aiPos--;
+  } else {
+    log(`${currentPlayer === "player" ? "You" : "AI"} failed the pass! Turn ends.`);
+    movesLeft = 0;
+  }
+  updateButtons();
+  updateBoardTokens();
+  if (movesLeft === 0) endTurn();
+}
+
+function runBall() {
+  if (movesLeft < 1) {
+    log("Not enough moves to run.");
+    return;
+  }
+  // Run: try move forward, opponent tries tackle
+  movesLeft--;
+  if (currentPlayer === "player") {
+    if (playerPos < 4) {
+      // AI tackles roll 1d6 4+ success stops player
+      const tackleRoll = Math.floor(Math.random() * 6) + 1;
+      if (tackleRoll >= 4) {
+        log("AI tackled you successfully! Turn ends.");
+        movesLeft = 0;
+      } else {
+        playerPos++;
+        log("You dodged the tackle and advanced!");
+      }
+    } else {
+      log("You are already in the try zone!");
+    }
+  } else {
+    if (aiPos > 0) {
+      const tackleRoll = Math.floor(Math.random() * 6) + 1;
+      if (tackleRoll >= 4) {
+        log("You tackled AI successfully! AI's turn ends.");
+        movesLeft = 0;
+      } else {
+        aiPos--;
+        log("AI dodged your tackle and advanced!");
+      }
+    } else {
+      log("AI is already in the try zone!");
+    }
+  }
+  updateButtons();
+  updateBoardTokens();
+  if (movesLeft === 0) endTurn();
+}
+
+function kickBall() {
+  if (movesLeft < 2) {
+    log("Not enough moves to kick.");
+    return;
+  }
+  movesLeft -= 2;
+  // Kick attempt: roll 2d6, 7+ success scores 3 points
+  const roll1 = Math.floor(Math.random() * 6) + 1;
+  const roll2 = Math.floor(Math.random() * 6) + 1;
+  const total = roll1 + roll2;
+  if (total >= 7) {
+    log(`${currentPlayer === "player" ? "You" : "AI"} kicked successfully! 3 points scored.`);
+    if (currentPlayer === "player") playerScore += 3;
+    else aiScore += 3;
+    resetPositions();
+  } else {
+    log(`${currentPlayer === "player" ? "You" : "AI"} missed the kick.`);
+  }
+  updateScores();
+  updateButtons();
+  updateBoardTokens();
+  if (movesLeft === 0) endTurn();
+}
+
+function tryAttempt() {
+  // Try attempt only available in opponent’s try zone
+  if (currentPlayer === "player" && playerPos === 4) {
+    // Roll 2d6 8+ success for 5 points
+    const roll1 = Math.floor(Math.random() * 6) + 1;
+    const roll2 = Math.floor(Math.random() * 6) + 1;
+    const total = roll1 + roll2;
+    if (total >= 8) {
+      log("Try successful! 5 points scored.");
+      playerScore += 5;
+      resetPositions();
+    } else {
+      log("Try failed!");
+    }
+  } else if (currentPlayer === "ai" && aiPos === 0) {
+    const roll1 = Math.floor(Math.random() * 6) + 1;
+    const roll2 = Math.floor(Math.random() * 6) + 1;
+    const total = roll1 + roll2;
+    if (total >= 8) {
+      log("AI scored a try! 5 points.");
+      aiScore += 5;
+      resetPositions();
+    } else {
+      log("AI try failed!");
+    }
+  } else {
+    log("Not in the try zone to attempt a try.");
+  }
+  updateScores();
+  updateButtons();
+  updateBoardTokens();
+  movesLeft = 0;
+  endTurn();
+}
+
+function resetPositions() {
+  playerPos = 2;
+  aiPos = 2;
+  log("Positions reset to halfway line.");
+}
+
+function endTurn() {
+  movesLeft = 0;
+  actionsEl.classList.add("hidden");
+  rollDiceBtn.disabled = false;
+  if (currentPlayer === "player") {
+    currentPlayer = "ai";
+    updateTurnIndicator();
+    setTimeout(aiTurn, 1500);
+  } else {
+    currentPlayer = "player";
+    round++;
+    if (round > maxRounds) {
+      log("Game over!");
+      declareWinner();
+      rollDiceBtn.disabled = true;
+      actionsEl.classList.add("hidden");
+      return;
+    }
+    updateTurnIndicator();
+  }
+  updateScores();
+}
+
+function declareWinner() {
+  if (playerScore > aiScore) {
+    log("Congratulations! You win!");
+    alert("Game Over - You Win!");
+  } else if (aiScore > playerScore) {
+    log("AI wins! Better luck next time.");
+    alert("Game Over - AI Wins!");
+  } else {
+    log("It's a draw!");
+    alert("Game Over - It's a Draw!");
+  }
+}
+
+function aiTurn() {
+  rollDice();
+  // Basic AI logic for moves
+  const interval = setInterval(() => {
+    if (movesLeft <= 0) {
+      clearInterval(interval);
+      endTurn();
+      return;
+    }
+    // AI tries to run forward if possible
+    if (aiPos > 0) {
+      runBall();
+    } else if (movesLeft >= 2) {
+      kickBall();
+    } else {
+      // Pass or move backward randomly
+      if (Math.random() > 0.5) passBall();
+      else moveToken("backward");
+    }
+  }, 1500);
+}
+
+// Button listeners
+rollDiceBtn.addEventListener("click", rollDice);
+document.getElementById("action-move").addEventListener("click", () => {
+  moveToken(currentPlayer === "player" ? "forward" : "backward");
+});
+document.getElementById("action-pass").addEventListener("click", passBall);
+document.getElementById("action-run").addEventListener("click", runBall);
+document.getElementById("action-kick").addEventListener("click", kickBall);
+document.getElementById("action-try").addEventListener("click", tryAttempt);
+
+// Initialize
+setupBoard();
+updateBoardTokens();
+updateScores();
+updateTurnIndicator();
+updateButtons();
+log("Welcome to Springbok Legends! Click 'Roll Dice' to start.");
+4. README.md
+markdown
+Copy
+Edit
+# Springbok Legends Board Game
